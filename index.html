@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>다이콥틱 헬릭스 — 얇게 시작 + 두께 슬라이더 + 중지 버튼</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;color:#ddd;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial}
+  #ui{position:fixed;left:12px;top:12px;background:rgba(0,0,0,.55);padding:10px 12px;border-radius:12px;backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.08);max-width:620px;z-index:10}
+  #ui h3{margin:.2rem 0 .4rem;font-size:15px}
+  #ui .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  #ui label{font-size:13px}
+  #ui input[type="color"]{width:48px;height:28px;border:none;background:none}
+  .section{border-top:1px dashed rgba(255,255,255,.15);margin-top:8px;padding-top:8px}
+  .preset-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  button,select,input{font:inherit}
+  .btn{padding:.45rem .7rem;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:#1f6cff;color:#fff;cursor:pointer}
+  .btn.gray{background:#444;border-color:#555}
+  #diag{font-size:12px;color:#ffd18a;margin-top:6px;white-space:pre-line}
+</style>
+</head>
+<body>
+<div id="ui">
+  <div class="row"><strong>헬릭스 다이콥틱 (좌=파란 / 우=핑크) — 얇게 시작</strong></div>
+
+  <h3>가닥 형태</h3>
+  <div class="row">
+    <label>형태</label>
+    <select id="strandShape">
+      <option value="tube" selected>튜브(매끈한 선)</option>
+      <option value="sphere">스피어(구 비드)</option>
+      <option value="cube">큐브(정육면체 비드)</option>
+      <option value="ring">링(토러스 비드)</option>
+    </select>
+    <label style="margin-left:8px">비드 개수</label>
+    <input id="beadCount" type="range" min="60" max="1600" step="20" value="600">
+    <span id="beadCountVal">600</span>
+  </div>
+
+  <h3>전경(다이콥틱) — 좌안 파란 / 우안 핑크</h3>
+  <div class="row">
+    <label>좌안 색</label><input id="leftColor" type="color" value="#00d1ff">
+    <label style="margin-left:8px">우안 색</label><input id="rightColor" type="color" value="#ff4dd2">
+  </div>
+  <div class="row">
+    <!-- 기본값 = 최소값(가장 얇음) -->
+    <label>좌 두께/크기</label><input id="leftThick" type="range" min="0.004" max="0.150" step="0.001" value="0.004"><span id="leftThickVal">0.004</span>
+    <label style="margin-left:8px">우 두께/크기</label><input id="rightThick" type="range" min="0.004" max="0.150" step="0.001" value="0.004"><span id="rightThickVal">0.004</span>
+  </div>
+
+  <div class="row">
+    <label>상승 속도 L</label><input id="lRise" type="range" min="0" max="3" step="0.01" value="1.0">
+    <label>상승 속도 R</label><input id="rRise" type="range" min="0" max="3" step="0.01" value="1.0">
+    <label>회전 밀도(턴)</label><input id="turns" type="range" min="1" max="12" step="0.1" value="6.0"><span id="turnsVal">6.0</span>
+    <label>반경</label><input id="radius" type="range" min="0.3" max="1.2" step="0.01" value="0.45"><span id="radiusVal">0.45</span>
+  </div>
+
+  <div class="section">
+    <div class="row"><strong>템포럴 모듈레이션(깜빡임/펄스)</strong></div>
+    <div class="row">
+      <label><input type="checkbox" id="modL" checked> 왼눈 적용</label>
+      <label><input type="checkbox" id="modR" checked> 오른눈 적용</label>
+      <label>모드</label>
+      <select id="modMode">
+        <option value="blink">온/오프 깜빡임</option>
+        <option value="pulse" selected>명암+대비 펄스</option>
+      </select>
+      <label>주파수</label><input id="modFreq" type="range" min="0" max="15" step="0.1" value="2"><span id="modFreqVal">2.0 Hz</span>
+      <label>듀티</label><input id="modDuty" type="range" min="5" max="95" step="1" value="50"><span id="modDutyVal">50%</span>
+    </div>
+    <div class="row">
+      <label>펄스 강도</label><input id="pulseStrength" type="range" min="0.5" max="2.0" step="0.05" value="1.1"><span id="pulseStrengthVal">1.10×</span>
+      <label><input type="checkbox" id="phaseLink" checked> 위상 연동</label>
+      <label>위상 오프셋</label><input id="phaseOffset" type="range" min="0" max="180" step="1" value="180"><span id="phaseOffsetVal">180°</span>
+    </div>
+    <div class="row">
+      <label>개별 위상 L</label><input id="phaseL" type="range" min="0" max="360" step="1" value="0"><span id="phaseLVal">0°</span>
+      <label>개별 위상 R</label><input id="phaseR" type="range" min="0" max="360" step="1" value="180"><span id="phaseRVal">180°</span>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="row"><strong>배경(양안 공통) — 노/초 파동</strong></div>
+    <div class="row">
+      <label>강도</label><input id="warp" type="range" min="0" max="1.6" step="0.01" value="1.0">
+      <label>속도</label><input id="wSpeed" type="range" min="0" max="2.5" step="0.01" value="1.1">
+      <label>링 밀도</label><input id="density" type="range" min="20" max="100" step="1" value="60">
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="row" style="gap:6px">
+      <button id="enter" class="btn">VR 시작</button>
+      <button id="rebuild" class="btn gray">형태/두께 적용</button>
+      <button id="pause" class="btn gray">중지</button>
+      <button id="recenter" class="btn gray">재배치</button>
+    </div>
+  </div>
+
+  <div id="diag"></div>
+</div>
+
+<script type="module">
+import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
+import { VRButton } from "https://unpkg.com/three@0.160.0/examples/jsm/webxr/VRButton.js";
+
+let running = true; // 중지/재개 상태
+
+const diag = document.getElementById('diag'); const log=(m)=>{diag.textContent=m;};
+
+/* ---------- WebXR 기본 ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.xr.enabled = true;
+document.body.appendChild(renderer.domElement);
+document.body.appendChild(VRButton.createButton(renderer));
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.01, 50);
+camera.position.set(0,1.4,1.6);
+scene.add(new THREE.HemisphereLight(0xffffff,0x222233,0.9));
+scene.add(new THREE.DirectionalLight(0xffffff,0.6));
+
+addEventListener('resize', ()=>{
+  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* ---------- 배경: 노/초 파동 ---------- */
+const planeGeo=new THREE.PlaneGeometry(6.5,6.5);
+const planeMat=new THREE.ShaderMaterial({
+  uniforms:{uTime:{value:0},uWarp:{value:1.0},uSpeed:{value:1.1},uDensity:{value:60.0}},
+  vertexShader:`varying vec2 vUv;void main(){vUv=uv*2.0-1.0;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+  fragmentShader:`
+    precision highp float; varying vec2 vUv;
+    uniform float uTime,uWarp,uSpeed,uDensity;
+    vec3 Y=vec3(1.0,0.92,0.1); vec3 G=vec3(0.2,0.86,0.2);
+    void main(){
+      vec2 p=vUv; float r=length(p); float a=atan(p.y,p.x); float t=uTime*uSpeed;
+      float w=uDensity;
+      float rings1=sin((r+uWarp*0.25*sin(4.0*a+t*0.9))*w - t*6.0);
+      float rings2=sin((r+uWarp*0.30*cos(3.0*a-t*1.1))*(w*0.9) - t*5.0);
+      float m=0.5+0.5*(0.6*rings1+0.4*rings2);
+      vec3 col=mix(Y,G,smoothstep(0.2,0.8,m));
+      col*=0.85+0.15*cos(6.2831*r+t);
+      gl_FragColor=vec4(col,1.0);
+    }`
+});
+const bgPlane=new THREE.Mesh(planeGeo,planeMat);
+bgPlane.position.set(0,1.6,-2.0); scene.add(bgPlane);
+
+/* ---------- 전경 다이콥틱 그룹 ---------- */
+const leftGroup = new THREE.Group();   // 레이어1
+const rightGroup= new THREE.Group();   // 레이어2
+scene.add(leftGroup, rightGroup);
+
+/* ---------- UI 참조 ---------- */
+const strandShape = document.getElementById('strandShape');
+const beadCount   = document.getElementById('beadCount');
+const beadCountVal= document.getElementById('beadCountVal');
+const leftColor   = document.getElementById('leftColor');
+const rightColor  = document.getElementById('rightColor');
+const leftThick   = document.getElementById('leftThick');
+const rightThick  = document.getElementById('rightThick');
+const lRise = document.getElementById('lRise');
+const rRise = document.getElementById('rRise');
+const turns = document.getElementById('turns');
+const radius= document.getElementById('radius');
+const turnsVal=document.getElementById('turnsVal');
+const radiusVal=document.getElementById('radiusVal');
+
+const modL=document.getElementById('modL');
+const modR=document.getElementById('modR');
+const modMode=document.getElementById('modMode');
+const modFreq=document.getElementById('modFreq');
+const modDuty=document.getElementById('modDuty');
+const modFreqVal=document.getElementById('modFreqVal');
+const modDutyVal=document.getElementById('modDutyVal');
+const pulseStrength=document.getElementById('pulseStrength');
+const pulseStrengthVal=document.getElementById('pulseStrengthVal');
+const phaseLink=document.getElementById('phaseLink');
+const phaseOffset=document.getElementById('phaseOffset');
+const phaseOffsetVal=document.getElementById('phaseOffsetVal');
+const phaseL=document.getElementById('phaseL');
+const phaseR=document.getElementById('phaseR');
+const phaseLVal=document.getElementById('phaseLVal');
+const phaseRVal=document.getElementById('phaseRVal');
+
+const warp=document.getElementById('warp');
+const wSpeed=document.getElementById('wSpeed');
+const density=document.getElementById('density');
+
+const enterBtn=document.getElementById('enter');
+const rebuildBtn=document.getElementById('rebuild');
+const pauseBtn=document.getElementById('pause');
+const recenterBtn=document.getElementById('recenter');
+
+/* ---------- 곡선 & 프레임 ---------- */
+function helixCurve(clockwise=true){
+  const seg=1600, pts=[];
+  const T=Number(turns.value), R=Number(radius.value), H=2.6;
+  for(let i=0;i<=seg;i++){
+    const t=i/seg, ang=(clockwise?+1:-1)*(T*2*Math.PI*t);
+    const x=Math.cos(ang)*R, z=Math.sin(ang)*R, y=1.5+(t-0.5)*H;
+    pts.push(new THREE.Vector3(x,y,z));
+  }
+  return new THREE.CatmullRomCurve3(pts);
+}
+function framesFor(curve, segs){
+  return curve.computeFrenetFrames(segs, false);
+}
+
+/* ---------- 가닥 생성: 튜브 / 스피어 / 큐브 / 링 ---------- */
+let leftMesh=null, rightMesh=null;
+
+function makeStrand({clockwise=true, color='#00d1ff', thickness=0.004, shape='tube', layer=1}){
+  const Tcurve = helixCurve(clockwise);
+
+  if(shape==='tube'){
+    const geo=new THREE.TubeGeometry(Tcurve, 1000, thickness, 8, false);
+    const mat=new THREE.MeshStandardMaterial({
+      color:new THREE.Color(color), metalness:0.1, roughness:0.35,
+      emissive:new THREE.Color(color).multiplyScalar(0.2), emissiveIntensity:0.8, transparent:true, opacity:1
+    });
+    const mesh=new THREE.Mesh(geo,mat); mesh.layers.set(layer); return mesh;
+  }
+
+  // Instanced beads
+  const count = Number(beadCount.value);
+  const frames = framesFor(Tcurve, count);
+  let baseGeo;
+  if(shape==='sphere'){ baseGeo = new THREE.SphereGeometry(1, 16, 12); }
+  else if(shape==='cube'){ baseGeo = new THREE.BoxGeometry(2,2,2); }
+  else { baseGeo = new THREE.TorusGeometry(1, 0.35, 12, 18); } // ring
+
+  const mat = new THREE.MeshStandardMaterial({
+    color:new THREE.Color(color), metalness:0.1, roughness:0.35,
+    emissive:new THREE.Color(color).multiplyScalar(0.18), emissiveIntensity:0.9, transparent:true, opacity:1
+  });
+
+  const inst = new THREE.InstancedMesh(baseGeo, mat, count);
+  inst.layers.set(layer);
+
+  // 얇게 시작하되, 두껍게 올릴 수 있도록 충분한 스케일 계수(비드형 2배 강화)
+  const s = thickness * (shape==='ring' ? 36 : shape==='cube' ? 30 : 40);
+  const m = new THREE.Matrix4();
+  for(let i=0;i<count;i++){
+    const t = i/(count-1);
+    const pos = Tcurve.getPointAt(t);
+    const T = frames.tangents[i], N = frames.normals[i], B = frames.binormals[i];
+    const mat3 = new THREE.Matrix4().makeBasis(N, B, T);
+    const scale = new THREE.Matrix4().makeScale(s, s, (shape==='ring'? s : s*0.9));
+    const trans = new THREE.Matrix4().makeTranslation(pos.x,pos.y,pos.z);
+    m.copy(trans).multiply(mat3).multiply(scale);
+    inst.setMatrixAt(i, m);
+  }
+  inst.instanceMatrix.needsUpdate=true;
+  return inst;
+}
+
+function clearGroup(g){ while(g.children.length){ const o=g.children.pop(); o.traverse(n=>{ if(n.isMesh){ n.geometry?.dispose?.(); n.material?.dispose?.(); }}); } }
+
+function rebuildStrands(){
+  clearGroup(leftGroup); clearGroup(rightGroup);
+  leftMesh  = makeStrand({clockwise:true,  color:leftColor.value,  thickness:Number(leftThick.value),  shape:strandShape.value, layer:1});
+  rightMesh = makeStrand({clockwise:false, color:rightColor.value, thickness:Number(rightThick.value), shape:strandShape.value, layer:2});
+  leftGroup.add(leftMesh); rightGroup.add(rightMesh);
+  routePerEye();
+  renderOnce();
+}
+rebuildStrands();
+
+/* ---------- 레이어 라우팅(다이콥틱) ---------- */
+function routePerEye(){
+  const xrCam = renderer.xr.getCamera(camera);
+  if (xrCam?.isArrayCamera && xrCam.cameras.length>=2){
+    const L=xrCam.cameras[0], R=xrCam.cameras[1];
+    L.layers.enable(0); L.layers.enable(1); L.layers.disable(2);
+    R.layers.enable(0); R.layers.enable(2); R.layers.disable(1);
+  }
+}
+renderer.xr.addEventListener('sessionstart', routePerEye);
+
+/* ---------- 템포럴 모듈레이션 ---------- */
+function blinkValue(t, freq, duty, phaseDeg){
+  if(freq<=0) return 1;
+  const phase=(phaseDeg||0)*Math.PI/180, period=1/freq;
+  const ph=((t + phase/(2*Math.PI*freq))%period + period)%period;
+  return (ph < duty*period)? 1 : 0;
+}
+function pulseValue(t, freq, phaseDeg){
+  if(freq<=0) return 1;
+  const phase=(phaseDeg||0)*Math.PI/180;
+  return 0.5 + 0.5*Math.sin(2*Math.PI*freq*t + phase);
+}
+function applyPulse(mesh, v){
+  const s = Number(pulseStrength.value);
+  if(mesh.material){
+    mesh.material.opacity = Math.min(1, 0.25 + 0.75*v*s*0.9);
+    if(mesh.material.emissiveIntensity!==undefined) mesh.material.emissiveIntensity = 0.5 + 0.7*v*s*0.6;
+    mesh.material.needsUpdate=true;
+    mesh.scale.setScalar(1.0 + 0.18*(v-0.5)*s);
+  }else if(mesh.isInstancedMesh){
+    mesh.material.opacity = Math.min(1, 0.25 + 0.75*v*s*0.9);
+    if(mesh.material.emissiveIntensity!==undefined) mesh.material.emissiveIntensity = 0.6 + 0.6*v*s*0.6;
+    mesh.material.needsUpdate=true;
+    mesh.scale.setScalar(1.0 + 0.18*(v-0.5)*s);
+  }
+}
+function applyTemporal(mesh, enabled, mode, t, phaseDeg){
+  if(!enabled){ mesh.visible=true; if(mesh.material) mesh.material.opacity=1; return; }
+  if(mode==='blink'){
+    const vis = blinkValue(t, Number(modFreq.value), Number(modDuty.value)/100, phaseDeg) >= 0.5;
+    mesh.visible = vis;
+  }else{
+    const v = pulseValue(t, Number(modFreq.value), phaseDeg);
+    mesh.visible = true; applyPulse(mesh, v);
+  }
+}
+
+/* ---------- 애니메이션 루프 ---------- */
+function renderOnce(){
+  // 한 프레임만 강제로 그려 UI 변경을 즉시 반영 (중지 상태에서도)
+  const t = performance.now()/1000;
+  // 배경
+  planeMat.uniforms.uTime.value=t;
+  planeMat.uniforms.uWarp.value=Number(warp.value);
+  planeMat.uniforms.uSpeed.value=Number(wSpeed.value);
+  planeMat.uniforms.uDensity.value=Number(density.value);
+
+  // 그룹 자세
+  leftGroup.position.y  = 0.15*Math.sin(t*Number(lRise.value)*2.0);
+  rightGroup.position.y = 0.15*Math.sin(t*Number(rRise.value)*2.0+0.7);
+  leftGroup.rotation.y  = 0.18*Math.sin(t*0.6);
+  rightGroup.rotation.y = -0.18*Math.sin(t*0.6+0.5);
+
+  // 위상
+  let lPh=Number(phaseL.value), rPh=Number(phaseR.value);
+  if(phaseLink.checked){ rPh = (lPh + Number(phaseOffset.value)) % 360; }
+
+  // 템포럴
+  applyTemporal(leftMesh,  modL.checked && running, modMode.value, t, lPh);
+  applyTemporal(rightMesh, modR.checked && running, modMode.value, t, rPh);
+
+  routePerEye();
+  renderer.render(scene, camera);
+}
+
+renderer.setAnimationLoop((timeMS)=>{
+  if(!running){ renderOnce(); return; }
+  const t=(timeMS||0)/1000;
+
+  // 배경
+  planeMat.uniforms.uTime.value=t;
+  planeMat.uniforms.uWarp.value=Number(warp.value);
+  planeMat.uniforms.uSpeed.value=Number(wSpeed.value);
+  planeMat.uniforms.uDensity.value=Number(density.value);
+
+  // 그룹 흔들림/상승
+  leftGroup.position.y  = 0.15*Math.sin(t*Number(lRise.value)*2.0);
+  rightGroup.position.y = 0.15*Math.sin(t*Number(rRise.value)*2.0+0.7);
+  leftGroup.rotation.y  = 0.18*Math.sin(t*0.6);
+  rightGroup.rotation.y = -0.18*Math.sin(t*0.6+0.5);
+
+  // 위상
+  let lPh=Number(phaseL.value), rPh=Number(phaseR.value);
+  if(phaseLink.checked){ rPh = (lPh + Number(phaseOffset.value)) % 360; }
+
+  // 다이콥틱 템포럴
+  applyTemporal(leftMesh,  modL.checked, modMode.value, t, lPh);
+  applyTemporal(rightMesh, modR.checked, modMode.value, t, rPh);
+
+  routePerEye();
+  renderer.render(scene, camera);
+});
+
+/* ---------- 핸들러 ---------- */
+function updateReadouts(){
+  beadCountVal.textContent=beadCount.value;
+  leftThickVal.textContent=leftThick.value;
+  rightThickVal.textContent=rightThick.value;
+  turnsVal.textContent=turns.value;
+  radiusVal.textContent=radius.value;
+  modFreqVal.textContent=`${Number(modFreq.value).toFixed(1)} Hz`;
+  modDutyVal.textContent=`${modDuty.value}%`;
+  pulseStrengthVal.textContent=`${Number(pulseStrength.value).toFixed(2)}×`;
+  phaseOffsetVal.textContent=`${phaseOffset.value}°`;
+  phaseLVal.textContent=`${phaseL.value}°`;
+  phaseRVal.textContent=`${phaseR.value}°`;
+}
+
+[beadCount,turns,radius].forEach(el=>el.addEventListener('input', ()=>{ updateReadouts(); }));
+[leftThick,rightThick].forEach(el=>el.addEventListener('input', ()=>{
+  // 형태가 튜브면 즉시 반영, 비드형이면 재구성
+  if (strandShape.value === 'tube') {
+    if (leftMesh){
+      const p=leftMesh.geometry.parameters;
+      const newGeo=new THREE.TubeGeometry(p.path, 1000, Number(leftThick.value), 8, false);
+      leftMesh.geometry.dispose(); leftMesh.geometry=newGeo;
+    }
+    if (rightMesh){
+      const p=rightMesh.geometry.parameters;
+      const newGeo=new THREE.TubeGeometry(p.path, 1000, Number(rightThick.value), 8, false);
+      rightMesh.geometry.dispose(); rightMesh.geometry=newGeo;
+    }
+    renderOnce();
+  } else {
+    rebuildStrands();
+  }
+  updateReadouts();
+}));
+
+strandShape.addEventListener('change', ()=>{ rebuildStrands(); });
+[beadCount,turns,radius].forEach(el=>el.addEventListener('change', ()=>{ rebuildStrands(); }));
+
+[leftColor,rightColor].forEach(el=>el.addEventListener('input', ()=>{
+  const setCol=(mesh, hex)=>{
+    const c=new THREE.Color(hex);
+    if(mesh.material){ mesh.material.color.set(c); mesh.material.emissive.set(c.clone().multiplyScalar(0.2)); mesh.material.needsUpdate=true; }
+    else if(mesh.isInstancedMesh){ mesh.material.color.set(c); mesh.material.emissive.set(c.clone().multiplyScalar(0.18)); mesh.material.needsUpdate=true; }
+  };
+  if(leftMesh)  setCol(leftMesh,  leftColor.value);
+  if(rightMesh) setCol(rightMesh, rightColor.value);
+  renderOnce();
+}));
+
+document.getElementById('modFreq').addEventListener('input', updateReadouts);
+document.getElementById('modDuty').addEventListener('input', updateReadouts);
+document.getElementById('pulseStrength').addEventListener('input', updateReadouts);
+document.getElementById('phaseOffset').addEventListener('input', updateReadouts);
+document.getElementById('phaseL').addEventListener('input', updateReadouts);
+document.getElementById('phaseR').addEventListener('input', updateReadouts);
+
+enterBtn.onclick=()=>{
+  const btn=document.querySelector('button.webxr-button, .webxr-button, .vr-button, .xr-button'); if(btn) btn.click();
+};
+rebuildBtn.onclick=()=>{ rebuildStrands(); };
+recenterBtn.onclick=()=>{ camera.position.set(0,1.4,1.6); camera.lookAt(0,1.4,-1.2); renderOnce(); };
+
+pauseBtn.onclick=()=>{
+  running = !running;
+  pauseBtn.textContent = running ? '중지' : '재개';
+  renderOnce();
+};
+
+updateReadouts();
+log('준비 완료: 기본은 가장 얇은 두께입니다. 필요 시 슬라이더로 두껍게 조절하고, [중지]로 일시정지/재개하세요. 좌안=파란, 우안=핑크(다이콥틱).');
+</script>
+</body>
+</html>
